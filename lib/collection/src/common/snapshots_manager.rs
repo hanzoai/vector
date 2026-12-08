@@ -288,6 +288,11 @@ impl SnapshotStorageLocalFS {
         let checksum_file = TempPath::from_path(&checksum_path);
         let mut file = tokio_fs::File::create(checksum_path.as_path()).await?;
         file.write_all(checksum.as_bytes()).await?;
+        // A tokio file finishes its write on a background thread: without the
+        // flush, the description read below can find the checksum file still
+        // empty and report an empty checksum.
+        file.flush().await?;
+        drop(file);
 
         move_file(&source_path, &target_path_tmp).await?;
         target_path_tmp.persist(target_path).map_err(|e| e.error)?;
